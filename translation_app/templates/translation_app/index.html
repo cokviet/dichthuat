@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bản Sắc Việt - Ứng dụng dịch thuật</title>
+    <!-- Thêm Tailwind CSS để tạo kiểu dáng đẹp -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Tùy chỉnh font chữ */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f7;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white rounded-3xl shadow-xl overflow-hidden w-full max-w-2xl">
+        <!-- Header -->
+        <header class="bg-blue-600 text-white p-6 md:p-8 rounded-b-3xl">
+            <h1 class="text-3xl md:text-4xl font-bold text-center">Bản Sắc Việt</h1>
+            <p class="text-center text-lg mt-2 opacity-90">Ứng dụng dịch thuật</p>
+        </header>
+
+        <!-- Main content -->
+        <main class="p-6 md:p-8">
+            <!-- Ô tìm kiếm và nút -->
+            <div class="flex flex-col gap-4 mb-4">
+                <!-- Nút chuyển đổi ngôn ngữ -->
+                <div class="flex justify-center">
+                    <button
+                        id="toggle-lang-button"
+                        class="bg-blue-200 text-blue-800 font-bold py-2 px-4 rounded-full transition duration-300 ease-in-out hover:bg-blue-300 focus:outline-none text-sm"
+                    >
+                        Chuyển đổi: Tiếng Cok → Tiếng Kinh
+                    </button>
+                </div>
+                
+                <div class="flex flex-col md:flex-row gap-4">
+                    <input
+                        type="text"
+                        id="search-input"
+                        class="flex-grow p-4 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-300 shadow-sm text-gray-800"
+                        placeholder="Nhập từ tiếng Cok..."
+                    />
+                    <button
+                        id="translate-button"
+                        class="bg-blue-600 text-white font-bold py-4 px-8 rounded-full transition duration-300 ease-in-out hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 shadow-md hover:shadow-lg"
+                    >
+                        Tìm kiếm
+                    </button>
+                </div>
+            </div>
+
+            <!-- Khu vực hiển thị kết quả -->
+            <div id="results-container" class="space-y-4">
+                <!-- Kết quả sẽ được thêm vào đây bằng JavaScript -->
+                <p id="placeholder" class="text-center text-gray-500 italic mt-8">
+                    Kết quả sẽ hiển thị ở đây.
+                </p>
+                <div id="loading-indicator" class="hidden text-center mt-8">
+                    <svg class="animate-spin h-8 w-8 text-blue-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Lấy các phần tử DOM
+        const searchInput = document.getElementById('search-input');
+        const translateButton = document.getElementById('translate-button');
+        const toggleLangButton = document.getElementById('toggle-lang-button');
+        const resultsContainer = document.getElementById('results-container');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const placeholder = document.getElementById('placeholder');
+
+        // URL của backend Django của bạn
+        const BACKEND_URL = 'http://127.0.0.1:8000';
+
+        // Biến trạng thái để theo dõi chế độ dịch thuật
+        let isMinorityToVietnamese = true;
+
+        // Hàm để gọi API dịch thuật
+        const fetchTranslation = async () => {
+            const query = searchInput.value.trim();
+            if (!query) {
+                return;
+            }
+
+            // Hiển thị trạng thái loading
+            placeholder.classList.add('hidden');
+            resultsContainer.innerHTML = ''; // Xóa kết quả cũ
+            loadingIndicator.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/search/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        query: query,
+                        // Sửa lỗi: Đã đổi tên tham số `lang` về 'ethnic' và 'kinh' để phù hợp với backend của bạn
+                        lang: isMinorityToVietnamese ? 'ethnic' : 'kinh'
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Lỗi khi gọi API');
+                }
+                const data = await response.json();
+                
+                // Ghi log dữ liệu trả về từ API để dễ dàng gỡ lỗi
+                console.log('API Response Data:', data);
+
+                // Ẩn loading và hiển thị kết quả
+                loadingIndicator.classList.add('hidden');
+                displayResults(data);
+
+            } catch (error) {
+                console.error(error);
+                loadingIndicator.classList.add('hidden');
+                resultsContainer.innerHTML = `
+                    <p class="text-center text-red-500 font-medium">Không tìm thấy kết quả hoặc có lỗi xảy ra.</p>
+                `;
+            }
+        };
+
+        // Hàm để hiển thị kết quả lên giao diện
+        const displayResults = (results) => {
+            if (!Array.isArray(results) || results.length === 0) {
+                resultsContainer.innerHTML = `
+                    <p class="text-center text-gray-500 italic">
+                        Chưa có từ vựng nào được tìm thấy.
+                    </p>
+                `;
+                return;
+            }
+            
+            const resultsHtml = results.map(item => {
+                let content = '';
+
+                // Hiển thị kết quả tùy thuộc vào loại dữ liệu
+                if (item.type === 'word') {
+                    // Xử lý kết quả từ mô hình Word
+                    content = `
+                        <div class="bg-gray-50 p-6 rounded-2xl shadow-sm">
+                            <p class="text-2xl font-bold text-blue-600 mb-2">${isMinorityToVietnamese ? item.ethnic_text : item.kinh_text}</p>
+                            <p class="text-lg text-gray-700">
+                                <span class="font-semibold">Dịch:</span> ${isMinorityToVietnamese ? item.kinh_text : item.ethnic_text}
+                            </p>
+                            <p class="text-base text-gray-600 mt-2">${item.description}</p>
+                        </div>
+                    `;
+                } else if (item.type === 'entry') {
+                    // Xử lý kết quả từ mô hình BilingualEntry
+                    let bookFileHtml = '';
+                    if (item.book_file) {
+                        bookFileHtml = `
+                            <a href="${BACKEND_URL}${item.book_file}" target="_blank" class="block mt-4 text-blue-500 hover:text-blue-700 hover:underline">
+                                Tải xuống tệp sách đính kèm
+                            </a>
+                        `;
+                    }
+                    
+                    let productImageHtml = '';
+                    if (item.product_image) {
+                        productImageHtml = `
+                            <img src="${BACKEND_URL}${item.product_image}" alt="Ảnh sản phẩm" class="mt-4 rounded-xl max-h-64 object-contain mx-auto border border-gray-200" onerror="this.style.display='none'">
+                        `;
+                    }
+
+                    content = `
+                        <div class="bg-gray-50 p-6 rounded-2xl shadow-sm">
+                            <p class="text-2xl font-bold text-blue-600 mb-2">${isMinorityToVietnamese ? item.ethnic_text : item.kinh_text}</p>
+                            <p class="text-lg text-gray-700">
+                                <span class="font-semibold">Dịch:</span> ${isMinorityToVietnamese ? item.kinh_text : item.ethnic_text}
+                            </p>
+                            ${bookFileHtml}
+                            ${productImageHtml}
+                            <p class="text-sm text-gray-400 mt-4">Ngày tạo: ${new Date(item.created_at).toLocaleDateString()}</p>
+                        </div>
+                    `;
+                }
+
+                return content;
+            }).join('');
+
+            resultsContainer.innerHTML = resultsHtml;
+        };
+
+        // Hàm để chuyển đổi chế độ dịch thuật
+        const toggleLanguageMode = () => {
+            isMinorityToVietnamese = !isMinorityToVietnamese;
+            if (isMinorityToVietnamese) {
+                toggleLangButton.textContent = 'Chuyển đổi: Tiếng Cok → Tiếng Kinh';
+                searchInput.placeholder = 'Nhập từ tiếng Cok...';
+            } else {
+                toggleLangButton.textContent = 'Chuyển đổi: Tiếng Kinh → Tiếng Cok';
+                searchInput.placeholder = 'Nhập từ tiếng Kinh...';
+            }
+            // Xóa kết quả cũ và placeholder
+            resultsContainer.innerHTML = '';
+            placeholder.classList.remove('hidden');
+            searchInput.value = ''; // Xóa nội dung input
+        };
+
+        // Gắn sự kiện cho nút và ô input
+        translateButton.addEventListener('click', fetchTranslation);
+        searchInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                fetchTranslation();
+            }
+        });
+        toggleLangButton.addEventListener('click', toggleLanguageMode);
+    </script>
+</body>
+</html>
