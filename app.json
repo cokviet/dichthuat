@@ -1,0 +1,9 @@
+{
+  "name": "CokVietApp",
+  "displayName": "CokVietApp",
+  "extra": {
+    "eas": {
+      "projectId": "9cda2aba-f44a-461b-84ea-b332a1857d35"
+    }
+  }
+}
