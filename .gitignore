@@ -1,0 +1,26 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Django specific
+*.log
+*.pot
+*.pyc
+__pycache__/
+local_settings.py
+media/
+db.sqlite3
+
+# Node.js specific
+node_modules/
+package.json
+package-lock.json
+
+# Embedded repository
+CokVietApp/
+
+# Operating system specific
+.DS_Store
+.vscode/
+Thumbs.db
